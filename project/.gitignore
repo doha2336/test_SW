@@ -22,3 +22,8 @@ node_modules/
 
 # Misc
 *.log
+ 
+# Media and build artifacts
+project/The project back/media/
+project/The project front/public/media/
+project/The project front/dist/
