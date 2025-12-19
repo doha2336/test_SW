@@ -144,6 +144,11 @@ async function getOrder(id) {
   return resp.data;
 }
 
+async function updateOrder(id, data) {
+  const resp = await api.put(`/orders/${id}/`, data);
+  return resp.data;
+}
+
 export const apiService = {
   login,
   register,
@@ -158,5 +163,6 @@ export const apiService = {
   getMyOrders,
   getSellerOrders,
   getOrder,
+  updateOrder,
 };
 export default apiService;

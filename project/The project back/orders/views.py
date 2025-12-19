@@ -1,9 +1,10 @@
 #from django.shortcuts import render
 
-from rest_framework.generics import ListCreateAPIView, ListAPIView
+from rest_framework.generics import ListCreateAPIView, ListAPIView, RetrieveUpdateAPIView
 from rest_framework.permissions import IsAuthenticated
 from .models import Order
 from .serializers import OrderSerializer
+from django.db.models import Q
 
 
 class OrderView(ListCreateAPIView):
@@ -32,14 +33,29 @@ class SellerOrdersView(ListAPIView):
         return Order.objects.filter(product__seller=self.request.user).select_related('product', 'buyer')
 
 
-class OrderDetailView(ListAPIView):
-    """Retrieve a single order if the request user is the buyer or the seller of the product."""
+class OrderDetailView(RetrieveUpdateAPIView):
+    """Retrieve or update an order. Buyers may retrieve; sellers may retrieve and update status."""
     serializer_class = OrderSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
+        # Both buyers and sellers can lookup the order if they are related
         user = self.request.user
-        return Order.objects.filter(models.Q(buyer=user) | models.Q(product__seller=user)).select_related('product', 'buyer')
+        return Order.objects.filter(Q(buyer=user) | Q(product__seller=user)).select_related('product', 'buyer')
 
-    # Use the default lookup on PK provided by the URL; ListAPIView will still return an iterable - we'll keep the view simple and the frontend will pick the first item for the order
+    def get_serializer_class(self):
+        # Use the lightweight status serializer for PATCH/PUT to update status
+        if self.request.method in ('PUT', 'PATCH'):
+            from .serializers import OrderStatusSerializer
+            return OrderStatusSerializer
+        return OrderSerializer
+
+    def perform_update(self, serializer):
+        # Only allow the product seller to update the status
+        order = self.get_object()
+        user = self.request.user
+        if order.product.seller_id != user.id:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied('Only the product seller may update order status')
+        serializer.save()
 

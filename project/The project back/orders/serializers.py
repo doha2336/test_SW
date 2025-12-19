@@ -34,3 +34,9 @@ class OrderSerializer(serializers.ModelSerializer):
             'username': str(obj.buyer.username),
             'email': obj.buyer.email,
         }
+
+
+class OrderStatusSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Order
+        fields = ['id', 'status']

@@ -49,7 +49,46 @@ export default function Orders(){
                     <div>Total: ${order.total_price}</div>
                     <div>Status: {order.status}</div>
                     <div>Date: {new Date(order.created_at).toLocaleString()}</div>
-                    <button className="action-btn" style={{marginTop:8}} onClick={() => window.location.href = `/seller/orders/${order.id}`}>View</button>
+                    <div style={{display:'flex', gap:8, justifyContent:'flex-end', marginTop:8}}>
+                      <button className="action-btn" onClick={() => window.location.href = `/seller/orders/${order.id}`}>View</button>
+                      {order.status !== 'shipped' && (
+                        <button
+                          className="action-btn"
+                          style={{backgroundColor:'#f0ad4e', color:'#fff'}}
+                          onClick={async () => {
+                            try {
+                              await apiService.updateOrder(order.id, { status: 'shipped' });
+                              // reload list
+                              const data = await apiService.getSellerOrders();
+                              setOrders(data || []);
+                            } catch (e) {
+                              console.error('Failed to mark shipped', e.response?.data || e);
+                              alert('Failed to update order status');
+                            }
+                          }}
+                        >
+                          Mark Shipped
+                        </button>
+                      )}
+                      {order.status !== 'completed' && (
+                        <button
+                          className="action-btn"
+                          style={{backgroundColor:'#28a745', color:'#fff'}}
+                          onClick={async () => {
+                            try {
+                              await apiService.updateOrder(order.id, { status: 'completed' });
+                              const data = await apiService.getSellerOrders();
+                              setOrders(data || []);
+                            } catch (e) {
+                              console.error('Failed to mark completed', e.response?.data || e);
+                              alert('Failed to update order status');
+                            }
+                          }}
+                        >
+                          Mark Completed
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
