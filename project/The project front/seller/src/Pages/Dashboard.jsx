@@ -1,9 +1,12 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import DashboardCards from "../Components/DashboardCards";
+import { apiService } from '../Services/api';
 
 export default function Dashboard({ listings = [] }) {
   const navigate = useNavigate();
+
+  const [recentOrders, setRecentOrders] = useState([]);
 
   useEffect(() => {
     // Check if user is logged in (token exists)
@@ -14,6 +17,19 @@ export default function Dashboard({ listings = [] }) {
       // Redirect to login if not authenticated
       navigate('/login', { replace: true });
     }
+
+    // Fetch recent seller orders
+    let mounted = true;
+    (async () => {
+      try {
+        const data = await apiService.getSellerOrders();
+        if (mounted) setRecentOrders(data || []);
+      } catch (e) {
+        console.error('Failed to load recent orders', e);
+      }
+    })();
+
+    return () => { mounted = false };
   }, [navigate]);
 
   return (
@@ -49,11 +65,25 @@ export default function Dashboard({ listings = [] }) {
                   <td>
                     <div className="product-info">
                       <div className="product-name">{listing.name}</div>
+                      <div className="product-category">{listing.category}</div>
                     </div>
                   </td>
-                  <td>{listing.category}</td>
                   <td className="price">${Number(listing.price).toFixed(2)}</td>
                   <td>{listing.status || 'active'}</td>
+                  <td>
+                    <div style={{display:'flex', gap:8}}>
+                      <button className="action-btn" onClick={() => window.location.href = `/seller/product/${listing.id}`}>View</button>
+                      <button className="action-btn" onClick={() => window.location.href = `/seller/edit/${listing.id}`}>Edit</button>
+                      <button className="action-btn" style={{backgroundColor:'#e74c3c', color:'#fff'}} onClick={async () => {
+                        if(!confirm('Delete listing?')) return;
+                        try {
+                          const res = await fetch(`/api/products/${listing.id}/`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${localStorage.getItem('wtv_access_token')}` } });
+                          if(res.ok) window.location.reload();
+                          else alert('Failed to delete listing');
+                        } catch(e){ console.error(e); alert('Failed to delete listing'); }
+                      }}>Delete</button>
+                    </div>
+                  </td>
                 </tr>
               ))
             ) : (
@@ -70,15 +100,27 @@ export default function Dashboard({ listings = [] }) {
       {/* Divider Line */}
       <hr className="divider" />
 
-      {/* Recent Activity */}
+      {/* Recent Activity / Recent Sales */}
       <div className="section">
-        <h2 className="section-title">Recent Activity</h2>
+        <h2 className="section-title">Recent Sales</h2>
         <div className="activity-section">
-          <div className="activity-item">
-            <strong className="activity-title">New Sale: Vintage...</strong>
-            <p className="activity-desc">Order #12510 has been confirmed.</p>
-            <span className="activity-time">2m ago</span>
-          </div>
+          {recentOrders && recentOrders.length > 0 ? (
+            recentOrders.slice(0,5).map(order => (
+              <div key={order.id} className="activity-item">
+                <strong className="activity-title">Order #{order.id} — {order.product_info?.name}</strong>
+                <p className="activity-desc">Buyer: {order.buyer_info?.username} — Qty: {order.quantity} — Total: ${order.total_price}</p>
+                <div style={{display:'flex', gap:8, marginTop:8}}>
+                  <button className="action-btn" onClick={() => window.location.href = `/seller/orders/${order.id}`}>View</button>
+                  <button className="action-btn" onClick={() => window.location.href = `/seller/product/${order.product}`}>View Product</button>
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="activity-item">
+              <strong className="activity-title">No recent sales</strong>
+              <p className="activity-desc">You have not made any sales yet.</p>
+            </div>
+          )}
         </div>
       </div>
     </div>
